@@ -228,191 +228,35 @@ def evaluate_group(df_group):
 
 ### 5.4.1. Сравнение мощности комбинированных критериев с эталоном (топ-10 групп)
 
-```python
-import matplotlib.pyplot as plt
-import seaborn as sns
-import pandas as pd
-import numpy as np
-
-# Загрузка данных
-rejection = pd.read_csv('rejection_rates.csv')
-# ... (подготовка данных, фильтрация и сортировка)
-# Предположим, что после подготовки мы имеем DataFrame `top_groups`
-# с колонками: group, shapiro_rejection_nonnormal, fisher_rejection_nonnormal,
-# cgd_rejection_nonnormal, egd_rejection_nonnormal, mult_rejection_nonnormal
-
-top_groups = filtered_sorted.head(10)  # из предыдущего кода
-
-plt.figure(figsize=(14, 7))
-x = np.arange(len(top_groups))
-width = 0.15
-
-plt.bar(x - 2*width, top_groups['shapiro_rejection_nonnormal'], width, label='Shapiro (эталон)', color='gray')
-plt.bar(x - width, top_groups['fisher_rejection_nonnormal'], width, label='Fisher', color='blue')
-plt.bar(x, top_groups['cgd_rejection_nonnormal'], width, label='CGD', color='green')
-plt.bar(x + width, top_groups['egd_rejection_nonnormal'], width, label='EGD', color='orange')
-plt.bar(x + 2*width, top_groups['mult_rejection_nonnormal'], width, label='Mult', color='red')
-
-plt.xlabel('Группа критериев')
-plt.ylabel('Мощность (доля отвержений)')
-plt.title('Сравнение мощности комбинированных критериев с эталоном')
-plt.xticks(x, top_groups['group'], rotation=45, ha='right', fontsize=8)
-plt.legend()
-plt.tight_layout()
-plt.savefig('power_comparison.png', dpi=300)
-plt.show()
-```
+![Сравнение мощности комбинированных критериев с эталоном](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/541.png)
 
 ### 5.4.2. Компромисс между ошибкой первого рода и мощностью
 
-```python
-# Собираем все группы (не только топ-10)
-all_groups = merged  # из предыдущего кода
-
-plt.figure(figsize=(10, 6))
-sns.scatterplot(data=all_groups, x='fisher_rejection_normal', y='fisher_rejection_nonnormal', label='Fisher', alpha=0.6)
-sns.scatterplot(data=all_groups, x='cgd_rejection_normal', y='cgd_rejection_nonnormal', label='CGD', alpha=0.6)
-sns.scatterplot(data=all_groups, x='egd_rejection_normal', y='egd_rejection_nonnormal', label='EGD', alpha=0.6)
-# Эталонный Шапиро (одинаков для всех групп, поэтому одна точка)
-plt.scatter([0.0333], [0.1], color='black', marker='*', s=200, label='Shapiro (эталон)')
-plt.axhline(y=0.1, color='gray', linestyle='--', alpha=0.5)
-plt.axvline(x=0.05, color='gray', linestyle='--', alpha=0.5)
-plt.xlabel('Ошибка первого рода (нормальные данные)')
-plt.ylabel('Мощность (ненормальные данные)')
-plt.title('Компромисс между ошибкой первого рода и мощностью')
-plt.legend()
-plt.tight_layout()
-plt.savefig('error_power_tradeoff.png', dpi=300)
-plt.show()
-```
+![Компромисс между ошибкой первого рода и мощностью](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/542.png)
 
 ### 5.4.3. Тепловая карта согласия с эталоном на реальных данных
 
-```python
-# Загрузка данных согласия
-agreement = pd.read_csv('summary_agreement_complete.csv')  # содержит колонки: data_type, group, fisher_agreement, cgd_agreement, egd_agreement, mult_agreement
-agreement_real = agreement[agreement['data_type'] == 'REAL']
-# Ограничимся топ-20 группами для наглядности
-top20_groups = agreement_real.groupby('group')['fisher_agreement'].mean().sort_values(ascending=False).head(20).index
-agreement_top20 = agreement_real[agreement_real['group'].isin(top20_groups)]
-
-# Переформатируем для тепловой карты
-pivot = agreement_top20.melt(id_vars=['group'], value_vars=['fisher_agreement', 'cgd_agreement', 'egd_agreement', 'mult_agreement'], 
-                             var_name='method', value_name='agreement')
-pivot['method'] = pivot['method'].str.replace('_agreement', '')
-pivot = pivot.pivot(index='group', columns='method', values='agreement')
-
-plt.figure(figsize=(12, 8))
-sns.heatmap(pivot, annot=True, cmap='RdYlGn', vmin=0.8, vmax=1.0, fmt='.3f')
-plt.title('Согласие с эталоном на реальных данных (топ-20 групп)')
-plt.tight_layout()
-plt.savefig('agreement_heatmap.png', dpi=300)
-plt.show()
-```
+![Тепловая карта согласия с эталоном на реальных данных](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/543.png)
 
 ### 5.4.4. Q-Q plot распределения p-значений комбинированного критерия
 
-```python
-# Загрузка полных результатов
-full = pd.read_csv('full_results.csv')
-# Выбираем лучшую группу
-best_group = "('Shapiro', 'DagostinoPearson', 'Shapiro_SB')"
-best_data = full[(full['group'] == best_group) & (full['data_type'] == 'NORMAL_SYNTH')]
-p_vals = best_data['fisher_p']  # p-значения комбинированного критерия на нормальных данных
-
-# Сортируем
-p_sorted = np.sort(p_vals)
-# Теоретические квантили равномерного распределения
-n = len(p_sorted)
-theoretical = (np.arange(1, n+1) - 0.5) / n
-
-plt.figure(figsize=(8, 8))
-plt.scatter(theoretical, p_sorted, alpha=0.7, s=10)
-plt.plot([0,1], [0,1], 'r--')
-plt.xlabel('Теоретические квантили (равномерное)')
-plt.ylabel('Эмпирические квантили p-значений')
-plt.title('Q-Q plot для лучшей группы (Fisher) на нормальных данных')
-plt.tight_layout()
-plt.savefig('qq_plot_best_group.png', dpi=300)
-plt.show()
-```
+![Q-Q plot распределения p-значений комбинированного критерия](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/544.png)
 
 ### 5.4.5. Диаграмма рассеяния: корреляция эталонных и комбинированных p-значений
 
-```python
-# Для лучшей группы на реальных данных
-best_real = full[(full['group'] == best_group) & (full['data_type'] == 'REAL')]
-plt.figure(figsize=(8, 8))
-plt.scatter(best_real['shapiro_orig_p'], best_real['fisher_p'], alpha=0.7)
-plt.plot([0,1], [0,1], 'r--')
-plt.xlabel('p-значение Шапиро (эталон)')
-plt.ylabel('p-значение комбинированного критерия (Fisher)')
-plt.title('Корреляция эталонных и комбинированных p-значений (реальные данные)')
-plt.tight_layout()
-plt.savefig('p_correlation.png', dpi=300)
-plt.show()
-```
+![Диаграмма рассеяния: корреляция эталонных и комбинированных p-значений](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/545.png)
 
 ### 5.4.6. Гистограмма распределения p-значений комбинированного критерия при H₀
 
-```python
-plt.figure(figsize=(8, 6))
-plt.hist(p_vals, bins=20, density=True, alpha=0.7, edgecolor='black')
-plt.axhline(y=1, color='r', linestyle='--', alpha=0.5, label='Равномерное распределение')
-plt.xlabel('p-значение')
-plt.ylabel('Плотность')
-plt.title('Распределение p-значений комбинированного критерия (Fisher) на нормальных данных')
-plt.legend()
-plt.tight_layout()
-plt.savefig('p_distribution.png', dpi=300)
-plt.show()
-```
+![Гистограмма распределения p-значений комбинированного критерия при H₀](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/546.png)
 
 ### 5.4.7. Сравнение ошибки первого рода и мощности для всех групп (boxplot)
 
-```python
-# Подготовка данных: для каждого метода собрать ошибку первого рода и мощность
-methods = ['fisher', 'cgd', 'egd', 'mult']
-data = []
-for method in methods:
-    rej_col = f'{method}_rejection_normal'
-    pow_col = f'{method}_rejection_nonnormal'
-    for _, row in all_groups.iterrows():
-        data.append({'method': method.capitalize(), 'metric': 'Ошибка I рода', 'value': row[rej_col]})
-        data.append({'method': method.capitalize(), 'metric': 'Мощность', 'value': row[pow_col]})
-df_plot = pd.DataFrame(data)
-
-plt.figure(figsize=(12, 6))
-sns.boxplot(data=df_plot, x='method', y='value', hue='metric')
-plt.axhline(y=0.05, color='gray', linestyle='--', alpha=0.7)
-plt.xlabel('Метод объединения')
-plt.ylabel('Доля отвержений')
-plt.title('Распределение ошибки первого рода и мощности по методам')
-plt.legend()
-plt.tight_layout()
-plt.savefig('boxplot_errors_power.png', dpi=300)
-plt.show()
-```
+![Сравнение ошибки первого рода и мощности для всех групп](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/547.png)
 
 ### 5.4.8. Сравнение согласия для разных методов на реальных данных (ящик с усами)
 
-```python
-# Согласие для всех групп на реальных данных
-agreement_real = agreement[agreement['data_type'] == 'REAL']
-agreement_melted = agreement_real.melt(id_vars=['group'], value_vars=['fisher_agreement', 'cgd_agreement', 'egd_agreement', 'mult_agreement'], 
-                                       var_name='method', value_name='agreement')
-agreement_melted['method'] = agreement_melted['method'].str.replace('_agreement', '')
-
-plt.figure(figsize=(10, 6))
-sns.boxplot(data=agreement_melted, x='method', y='agreement', palette='Set2')
-plt.axhline(y=0.9, color='gray', linestyle='--', alpha=0.5)
-plt.xlabel('Метод объединения')
-plt.ylabel('Согласие с эталоном')
-plt.title('Сравнение согласия с эталоном на реальных данных')
-plt.tight_layout()
-plt.savefig('agreement_boxplot.png', dpi=300)
-plt.show()
-```
+![Сравнение согласия для разных методов на реальных данных](https://github.com/axxxiomatic/micro-stat-criteria/blob/graphs/graphs/548.png)
 
 ## 6. Итоговый рекомендуемый критерий
 
